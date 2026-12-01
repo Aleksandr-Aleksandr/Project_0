@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Значения enum'ов синхронизированы с packages/shared/src/index.ts
+enum Provider {
+  TELEGRAM
+  DISCORD
+  EMAIL
+}
+
+enum AccountStatus {
+  PENDING
+  CONNECTED
+  DISCONNECTED
+  ERROR
+}
+
+enum ChatType {
+  DM
+  GROUP
+  CHANNEL
+  THREAD
+}
+
+enum Direction {
+  INCOMING
+  OUTGOING
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  displayName  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  providerAccounts ProviderAccount[]
+  chats            Chat[]
+  messages         Message[]
+  auditLogs        AuditLog[]
+}
+
+// Подключённый аккаунт внешнего провайдера (Telegram / Discord / Email).
+// credentials — AES-256-GCM-шифрованный JSON: session-строка Telegram,
+// токен Discord OAuth2 или IMAP/SMTP-креденшелы. Никогда не возвращается API.
+model ProviderAccount {
+  id           String        @id @default(cuid())
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider     Provider
+  credentials  String
+  status       AccountStatus @default(DISCONNECTED)
+  lastSyncedAt DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  chats Chat[]
+
+  @@unique([userId, provider])
+  @@index([userId])
+}
+
+// Единое представление чата: Telegram-диалог, Discord-канал или email-тред.
+model Chat {
+  id                String          @id @default(cuid())
+  providerAccountId String
+  account           ProviderAccount @relation(fields: [providerAccountId], references: [id], onDelete: Cascade)
+  userId            String
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider          Provider
+  externalId        String
+  title             String
+  type              ChatType        @default(DM)
+  lastMessageAt     DateTime?
+  unreadCount       Int             @default(0)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  messages Message[]
+
+  @@unique([providerAccountId, externalId])
+  @@index([userId, lastMessageAt])
+}
+
+model Message {
+  id               String    @id @default(cuid())
+  chatId           String
+  chat             Chat      @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  externalId       String
+  senderName       String
+  senderExternalId String?
+  text             String?   @db.Text
+  direction        Direction @default(INCOMING)
+  sentAt           DateTime
+  raw              Json?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  attachments Attachment[]
+
+  @@unique([chatId, externalId])
+  @@index([chatId, sentAt])
+}
+
+model Attachment {
+  id          String  @id @default(cuid())
+  messageId   String
+  message     Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  fileName    String
+  mimeType    String
+  size        Int
+  storagePath String?
+
+  @@index([messageId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action    String
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}

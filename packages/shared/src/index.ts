@@ -1,0 +1,76 @@
+/**
+ * Общие типы и контракты между сервером и клиентом.
+ * Значения enum'ов должны совпадать с enum'ами Prisma-схемы
+ * (apps/server/prisma/schema.prisma).
+ */
+
+export enum Provider {
+  TELEGRAM = 'TELEGRAM',
+  DISCORD = 'DISCORD',
+  EMAIL = 'EMAIL',
+}
+
+export enum AccountStatus {
+  PENDING = 'PENDING',
+  CONNECTED = 'CONNECTED',
+  DISCONNECTED = 'DISCONNECTED',
+  ERROR = 'ERROR',
+}
+
+export enum ChatType {
+  DM = 'DM',
+  GROUP = 'GROUP',
+  CHANNEL = 'CHANNEL',
+  THREAD = 'THREAD',
+}
+
+export enum Direction {
+  INCOMING = 'INCOMING',
+  OUTGOING = 'OUTGOING',
+}
+
+export interface UserDto {
+  id: string;
+  email: string;
+  displayName: string | null;
+}
+
+export interface AttachmentDto {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+}
+
+export interface ChatDto {
+  id: string;
+  provider: Provider;
+  externalId: string;
+  title: string;
+  type: ChatType;
+  lastMessageAt: string | null;
+  unreadCount: number;
+}
+
+/**
+ * Единый формат сообщения для всех провайдеров
+ * (Telegram / Discord / Email) — главный контракт агрегатора.
+ */
+export interface UnifiedMessage {
+  id: string;
+  chatId: string;
+  externalId: string;
+  senderName: string;
+  senderExternalId: string | null;
+  text: string | null;
+  direction: Direction;
+  sentAt: string;
+  attachments: AttachmentDto[];
+}
+
+export type { UnifiedMessage as MessageDto };
+
+/** События, которые сервер рассылает клиентам по WebSocket (Фаза 1+). */
+export type ServerEvent =
+  | { type: 'message:new'; chatId: string; message: UnifiedMessage }
+  | { type: 'chat:updated'; chat: ChatDto };

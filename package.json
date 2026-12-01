@@ -1,0 +1,14 @@
+{
+  "name": "chatagg",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Агрегатор чатов: Telegram + Discord + Почта в одном приложении",
+  "scripts": {
+    "dev:server": "pnpm --filter @chatagg/server dev",
+    "dev:web": "pnpm --filter @chatagg/web dev",
+    "build": "pnpm --filter @chatagg/shared build && pnpm --filter @chatagg/server build && pnpm --filter @chatagg/web build",
+    "db:migrate": "pnpm --filter @chatagg/server db:migrate",
+    "postinstall": "pnpm --filter @chatagg/shared build"
+  },
+  "packageManager": "pnpm@12.9.1"
+}

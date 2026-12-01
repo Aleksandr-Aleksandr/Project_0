@@ -1,0 +1,21 @@
+# Зависимости
+node_modules/
+
+# Сборки
+dist/
+build/
+*.tsbuildinfo
+
+# Секреты и окружение
+.env
+.env.local
+.env.*.local
+
+# Логи
+*.log
+
+# ОС
+.DS_Store
+
+# Тесты
+coverage/
