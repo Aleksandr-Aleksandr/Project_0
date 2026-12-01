@@ -51,8 +51,12 @@ function addressObjectToList(
  */
 function normalizeText(input: string): string {
   return input
-    .replace(/[\u200B-\u200D\uFEFF]/g, '')
-    .replace(/[\u00A0\u2002-\u200A\u202F\u205F\u3000]/g, ' ')
+    .replace(/target="_blank"/gi, '')
+    .replace(
+      /[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180E\u200B-\u200F\u2028-\u202E\u2060-\u2064\uFEFF]/g,
+      '',
+    )
+    .replace(/[\u00A0\u2002-\u200A\u202F\u205F\u2800\u3000]/g, ' ')
     .split('\n')
     .map((line) => line.replace(/[ \t]+/g, ' ').trim())
     .join('\n')
@@ -65,7 +69,9 @@ function htmlToPlainText(html: string): string {
     wordwrap: false,
     selectors: [
       { selector: 'img', format: 'skip' },
-      { selector: 'a', options: { hideLinkHrefIfSameAsText: true } },
+      // В чате ссылки не кликабельны — километровые трекинг-URL это шум.
+      // Остается только видимый текст ссылки.
+      { selector: 'a', options: { ignoreHref: true } },
     ],
   });
   return normalizeText(converted);
