@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { AuthProvider } from './lib/auth';
+import { initSocket } from './lib/socket';
 import './index.css';
 
 const queryClient = new QueryClient({
@@ -11,6 +12,8 @@ const queryClient = new QueryClient({
     queries: { refetchOnWindowFocus: false },
   },
 });
+
+initSocket(queryClient);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

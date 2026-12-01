@@ -1,9 +1,15 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AccountsModule } from './accounts/accounts.module';
 import { AuthModule } from './auth/auth.module';
+import { ChatsModule } from './chats/chats.module';
+import { CryptoModule } from './crypto/crypto.module';
+import { EventsModule } from './events/events.module';
+import { MessagesModule } from './messages/messages.module';
 import { AppController } from './app.controller';
 import { PrismaModule } from './prisma/prisma.module';
+import { SyncModule } from './sync/sync.module';
 
 @Module({
   imports: [
@@ -11,7 +17,13 @@ import { PrismaModule } from './prisma/prisma.module';
     // Auth-эндпоинты имеют более строгий лимит (см. AuthController).
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
     PrismaModule,
+    CryptoModule,
+    EventsModule,
+    SyncModule,
     AuthModule,
+    AccountsModule,
+    ChatsModule,
+    MessagesModule,
   ],
   controllers: [AppController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

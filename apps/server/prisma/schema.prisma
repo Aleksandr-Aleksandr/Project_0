@@ -56,6 +56,8 @@ model ProviderAccount {
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   provider     Provider
   credentials  String
+  // Отображаемое имя аккаунта (email-адрес и т.п.) — публичные данные
+  label        String?
   status       AccountStatus @default(DISCONNECTED)
   lastSyncedAt DateTime?
   createdAt    DateTime      @default(now())
@@ -80,6 +82,9 @@ model Chat {
   type              ChatType        @default(DM)
   lastMessageAt     DateTime?
   unreadCount       Int             @default(0)
+  // Провайдер-специфичный контекст треда (для почты: получатель, тема,
+  // Message-ID последнего письма, References — для правильных reply-заголовков)
+  meta              Json?
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
 

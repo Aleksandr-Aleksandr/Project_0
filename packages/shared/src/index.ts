@@ -35,6 +35,14 @@ export interface UserDto {
   displayName: string | null;
 }
 
+export interface AccountDto {
+  id: string;
+  provider: Provider;
+  status: AccountStatus;
+  label: string | null;
+  lastSyncedAt: string | null;
+}
+
 export interface AttachmentDto {
   id: string;
   fileName: string;
