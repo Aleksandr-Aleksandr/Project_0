@@ -9,13 +9,18 @@ import {
 import { AccountStatus, Direction } from '@chatagg/shared';
 import type { Prisma } from '@prisma/client';
 import { CryptoService } from '../crypto/crypto.service';
+import {
+  DiscordAdapter,
+} from '../discord/discord.adapter';
+import {
+  type DiscordCredentials,
+  discordChatKey,
+} from '../discord/discord.mapper';
+import { DiscordService } from '../discord/discord.service';
 import { EmailAdapter, type EmailCredentials } from '../email/email.adapter';
 import { EventsGateway } from '../events/events.gateway';
 import { PrismaService } from '../prisma/prisma.service';
-import type {
-  ChatProviderAdapter,
-  RawIncomingMessage,
-} from './adapter.interface';
+import type { ChatProviderAdapter, RawIncomingMessage } from './adapter.interface';
 import {
   toChatDto,
   toMessageDto,
@@ -72,9 +77,13 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly crypto: CryptoService,
     private readonly events: EventsGateway,
+    private readonly discord: DiscordService,
   ) {}
 
   async onModuleInit(): Promise<void> {
+    // Fan-out realtime-событий бота: сообщение канала → все чаты с этим ключом
+    this.discord.onMessageCreate((message) => this.handleDiscordMessage(message));
+
     // На старте сервера переподключаем все ранее подключённые аккаунты
     const accounts = await this.prisma.providerAccount.findMany({
       where: {
@@ -107,20 +116,35 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
     });
     if (!account) throw new NotFoundException('Аккаунт не найден');
 
-    if (account.provider !== 'EMAIL') {
+    let adapter: ChatProviderAdapter;
+    if (account.provider === 'EMAIL') {
+      const creds = this.crypto.decryptJson<EmailCredentials>(
+        account.userId,
+        account.credentials,
+      );
+      adapter = new EmailAdapter(creds, {
+        ingest: (message) => this.ingest(account.id, account.userId, message),
+        setStatus: (status, error) =>
+          this.persistStatus(account.id, status, error),
+      });
+    } else if (account.provider === 'DISCORD') {
+      const creds = this.crypto.decryptJson<DiscordCredentials>(
+        account.userId,
+        account.credentials,
+      );
+      adapter = new DiscordAdapter(
+        creds,
+        this.discord,
+        {
+          ingest: (message) => this.ingest(account.id, account.userId, message),
+          setStatus: (status, error) =>
+            this.persistStatus(account.id, status, error),
+        },
+      );
+    } else {
       this.logger.warn(`Провайдер ${account.provider} пока не поддерживается`);
       return;
     }
-
-    const creds = this.crypto.decryptJson<EmailCredentials>(
-      account.userId,
-      account.credentials,
-    );
-    const adapter = new EmailAdapter(creds, {
-      ingest: (message) => this.ingest(account.id, account.userId, message),
-      setStatus: (status, error) =>
-        this.persistStatus(account.id, status, error),
-    });
     this.adapters.set(account.id, adapter);
 
     await this.prisma.providerAccount.update({
@@ -197,12 +221,21 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
     const shouldBumpLast =
       !chat.lastMessageAt || raw.sentAt > chat.lastMessageAt;
 
+    // Мета чата: для почты — email-контекст, для остальных — generic-merge
+    const newMeta: Record<string, unknown> =
+      chat.provider === 'EMAIL'
+        ? (mergeEmailMeta(chat.meta, raw, isIncoming) as unknown as Record<string, unknown>)
+        : {
+            ...((chat.meta ?? {}) as Record<string, unknown>),
+            ...(raw.chatMeta ?? {}),
+          };
+
     const updatedChat = await this.prisma.chat.update({
       where: { id: chat.id },
       data: {
         ...(shouldBumpLast ? { lastMessageAt: raw.sentAt } : {}),
         ...(isIncoming ? { unreadCount: { increment: 1 } } : {}),
-        meta: mergeEmailMeta(chat.meta, raw, isIncoming) as unknown as Prisma.InputJsonValue,
+        meta: newMeta as unknown as Prisma.InputJsonValue,
       },
     });
 
@@ -215,7 +248,7 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  /** Отправка ответа в тред через адаптер + запись исходящего. */
+  /** Отправка ответа в чат через адаптер + запись исходящего. */
   async send(userId: string, chatId: string, text: string) {
     const chat = await this.prisma.chat.findFirst({
       where: { id: chatId, userId },
@@ -228,30 +261,51 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException('Аккаунт провайдера не подключён');
     }
 
-    const meta = (chat.meta ?? null) as EmailChatMeta | null;
-    const to = meta?.counterpart ? [meta.counterpart] : [];
-    if (to.length === 0) {
-      throw new BadRequestException('Не удалось определить получателя');
+    const meta = (chat.meta ?? {}) as Record<string, unknown>;
+    let result: { messageId: string };
+    let senderLabel: string;
+
+    if (chat.provider === 'DISCORD') {
+      const channelId = typeof meta.channelId === 'string' ? meta.channelId : null;
+      if (!channelId) {
+        throw new BadRequestException('Канал Discord не найден');
+      }
+      result = await adapter.send({
+        to: [],
+        subject: '',
+        text,
+        inReplyTo: null,
+        references: [],
+        channelId,
+      });
+      senderLabel = 'ChatAgg (бот)';
+    } else {
+      const counterpart = typeof meta.counterpart === 'string' ? meta.counterpart : '';
+      if (!counterpart) {
+        throw new BadRequestException('Не удалось определить получателя');
+      }
+      const baseSubject =
+        (typeof meta.subject === 'string' && meta.subject) || chat.title;
+      const subject = /^\s*re:/i.test(baseSubject)
+        ? baseSubject
+        : `Re: ${baseSubject}`;
+      result = await adapter.send({
+        to: [counterpart],
+        subject,
+        text,
+        inReplyTo: typeof meta.lastMessageId === 'string' ? meta.lastMessageId : null,
+        references: Array.isArray(meta.references)
+          ? (meta.references as string[])
+          : [],
+      });
+      senderLabel = chat.account.label ?? 'Я';
     }
-
-    const baseSubject = meta?.subject || chat.title;
-    const subject = /^\s*re:/i.test(baseSubject)
-      ? baseSubject
-      : `Re: ${baseSubject}`;
-
-    const result = await adapter.send({
-      to,
-      subject,
-      text,
-      inReplyTo: meta?.lastMessageId ?? null,
-      references: meta?.references ?? [],
-    });
 
     await this.ingest(chat.providerAccountId, userId, {
       externalId: result.messageId,
       chatExternalId: chat.externalId,
       chatTitle: chat.title,
-      senderName: chat.account.label ?? 'Я',
+      senderName: senderLabel,
       senderExternalId: null,
       text,
       direction: Direction.OUTGOING,
@@ -267,6 +321,32 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
     });
     if (!saved) throw new Error('Не удалось сохранить отправленное сообщение');
     return toMessageDto(saved as MessageWithAttachments);
+  }
+
+  /** Fan-out: сообщение бота → все чаты с ключом `guildId:channelId`. */
+  private async handleDiscordMessage(
+    message: import('discord.js').Message,
+  ): Promise<void> {
+    if (!message.guild) return; // DM не поддерживаются (ToS)
+
+    const key = discordChatKey(message.guild.id, message.channelId);
+    const chats = await this.prisma.chat.findMany({
+      where: { externalId: key, provider: 'DISCORD' },
+      include: { account: true },
+    });
+    if (!chats.length) return;
+
+    for (const chat of chats) {
+      const adapter = this.adapters.get(chat.providerAccountId);
+      if (!(adapter instanceof DiscordAdapter)) continue;
+      try {
+        await adapter.ingestRealtime(message, message.guild);
+      } catch (err) {
+        this.logger.warn(
+          `Discord fan-out для чата ${chat.id}: ${(err as Error).message}`,
+        );
+      }
+    }
   }
 
   // ---------------------------------------------------------------- private

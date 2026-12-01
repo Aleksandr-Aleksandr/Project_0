@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { DiscordSettings } from '../components/DiscordSettings';
 import {
   useAccounts,
   useConnectEmail,
@@ -161,6 +162,10 @@ export function SettingsPage() {
             </div>
           )}
         </section>
+
+        <div className="mb-8">
+          <DiscordSettings />
+        </div>
 
         <section className="rounded-xl border border-slate-800 bg-slate-900 p-5">
           <h2 className="mb-1 text-sm font-medium text-slate-300">

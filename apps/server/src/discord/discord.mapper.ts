@@ -1,0 +1,62 @@
+import { Direction } from '@chatagg/shared';
+import type { Guild, Message } from 'discord.js';
+import type { RawIncomingMessage } from '../sync/adapter.interface';
+
+/** Зашифрованные креды Discord-аккаунта (снимок на момент OAuth). */
+export interface DiscordCredentials {
+  accessToken: string;
+  discordUserId: string;
+  username: string;
+  guilds: Array<{ id: string; name: string }>;
+}
+
+/** Ключ чата: `guildId:channelId`. */
+export function discordChatKey(guildId: string, channelId: string): string {
+  return `${guildId}:${channelId}`;
+}
+
+/**
+ * Маппинг сообщения Discord в единый формат.
+ * Возвращает null для не-текстовых каналов и сообщений без гильдии (DM).
+ */
+export function discordMessageToRaw(
+  message: Message,
+  guild: Guild,
+  discordUserId: string,
+  botUserId: string | null,
+): RawIncomingMessage | null {
+  if (message.author.bot && message.author.id !== botUserId) {
+    // чужие боты — тоже сообщения, оставляем (senderName = имя бота)
+  }
+  const channelName = message.channel.isThread()
+    ? `🧵${'name' in message.channel ? message.channel.name : 'тред'}`
+    : ('name' in message.channel ? message.channel.name : 'канал');
+  const channelTitle = `#${channelName}`;
+
+  const isOwnBot = message.author.id === botUserId;
+  const isOwnUser = message.author.id === discordUserId;
+  const direction =
+    isOwnBot || isOwnUser ? Direction.OUTGOING : Direction.INCOMING;
+
+  return {
+    externalId: message.id,
+    chatExternalId: discordChatKey(guild.id, message.channelId),
+    chatTitle: channelTitle,
+    senderName: message.member?.displayName ?? message.author.username,
+    senderExternalId: message.author.id,
+    text: message.content || null,
+    direction,
+    sentAt: message.createdAt,
+    attachments: message.attachments.map((a) => ({
+      fileName: a.name,
+      mimeType: a.contentType ?? 'application/octet-stream',
+      size: a.size,
+    })),
+    chatMeta: {
+      guildId: guild.id,
+      guildName: guild.name,
+      channelId: message.channelId,
+      channelName,
+    },
+  };
+}

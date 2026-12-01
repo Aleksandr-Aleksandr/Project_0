@@ -27,6 +27,8 @@ export interface RawIncomingMessage {
   references?: string[];
   /** Для почты: адреса получателей (для определения собеседника) */
   recipients?: string[];
+  /** Провайдер-специфичный контекст чата (сохраняется в Chat.meta) */
+  chatMeta?: Record<string, unknown>;
 }
 
 /** Контекст отправки — SyncService собирает его из meta чата. */
@@ -36,6 +38,8 @@ export interface SendContext {
   text: string;
   inReplyTo: string | null;
   references: string[];
+  /** Для Discord: id текстового канала */
+  channelId?: string;
 }
 
 export interface SendResult {

@@ -59,6 +59,11 @@ export function ChatPage() {
         <h2 className="truncate font-semibold">
           {chat?.title ?? 'Загрузка…'}
         </h2>
+        {chat?.provider === 'DISCORD' && (
+          <span className="ml-auto text-xs text-slate-500">
+            Ответ отправится от имени бота ChatAgg
+          </span>
+        )}
       </header>
 
       <div className="flex-1 overflow-y-auto px-6 py-4">

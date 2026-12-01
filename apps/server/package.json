@@ -26,6 +26,7 @@
     "class-validator": "^0.14.1",
     "cookie-parser": "^1.4.7",
     "dotenv": "^17.0.0",
+    "discord.js": "^14.28.1",
     "helmet": "^8.0.0",
     "imapflow": "^1.0.2",
     "mailparser": "^3.7.2",

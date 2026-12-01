@@ -5,6 +5,7 @@ import { AccountsModule } from './accounts/accounts.module';
 import { AuthModule } from './auth/auth.module';
 import { ChatsModule } from './chats/chats.module';
 import { CryptoModule } from './crypto/crypto.module';
+import { DiscordModule } from './discord/discord.module';
 import { EventsModule } from './events/events.module';
 import { MessagesModule } from './messages/messages.module';
 import { AppController } from './app.controller';
@@ -18,6 +19,7 @@ import { SyncModule } from './sync/sync.module';
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
     PrismaModule,
     CryptoModule,
+    DiscordModule,
     EventsModule,
     SyncModule,
     AuthModule,

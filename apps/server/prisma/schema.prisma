@@ -91,6 +91,8 @@ model Chat {
   messages Message[]
 
   @@unique([providerAccountId, externalId])
+  // Для fan-out-роутинга realtime-событий (messageCreate бота → все чаты канала)
+  @@index([externalId])
   @@index([userId, lastMessageAt])
 }
 
