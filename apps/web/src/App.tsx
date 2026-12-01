@@ -4,6 +4,7 @@ import { ProtectedRoute } from './lib/auth';
 import { ChatPage } from './pages/ChatPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { SearchPage } from './pages/SearchPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 function WelcomePane() {
@@ -34,6 +35,7 @@ export default function App() {
       >
         <Route index element={<WelcomePane />} />
         <Route path="chat/:chatId" element={<ChatPage />} />
+        <Route path="search" element={<SearchPage />} />
         <Route path="settings" element={<SettingsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

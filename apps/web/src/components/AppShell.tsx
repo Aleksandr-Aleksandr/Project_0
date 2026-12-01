@@ -1,14 +1,24 @@
 import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { useState, type FormEvent } from 'react';
 import { ChatList } from '../components/ChatList';
 import { useAuth } from '../lib/auth';
 
 export function AppShell() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [search, setSearch] = useState('');
 
   async function onLogout() {
     await logout();
     navigate('/login', { replace: true });
+  }
+
+  function onSearch(e: FormEvent): void {
+    e.preventDefault();
+    const q = search.trim();
+    if (q.length >= 2) {
+      navigate(`/search?q=${encodeURIComponent(q)}`);
+    }
   }
 
   return (
@@ -39,6 +49,15 @@ export function AppShell() {
             </svg>
           </Link>
         </div>
+
+        <form onSubmit={onSearch} className="border-b border-slate-800 px-3 py-2">
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Поиск по сообщениям…"
+            className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-sky-500"
+          />
+        </form>
 
         <ChatList />
 

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { DiscordSettings } from '../components/DiscordSettings';
+import { PasswordSection } from '../components/PasswordSection';
 import {
   useAccounts,
   useConnectEmail,
@@ -119,6 +120,8 @@ export function SettingsPage() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-2xl px-6 py-8">
         <h1 className="mb-6 text-xl font-semibold">Настройки</h1>
+
+        <PasswordSection />
 
         <section className="mb-8">
           <h2 className="mb-3 text-sm font-medium text-slate-400">

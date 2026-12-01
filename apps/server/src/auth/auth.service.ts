@@ -86,6 +86,33 @@ export class AuthService {
     return user;
   }
 
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<{ ok: true }> {
+    const record = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+    if (!record) throw new NotFoundException('Пользователь не найден');
+
+    const matches = await bcrypt.compare(
+      currentPassword,
+      record.passwordHash,
+    );
+    if (!matches) {
+      throw new UnauthorizedException('Текущий пароль неверен');
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash },
+    });
+    await this.audit(userId, 'PASSWORD_CHANGED');
+    return { ok: true };
+  }
+
   private signToken(userId: string, email: string): string {
     const expiresIn = (
       process.env.JWT_EXPIRES_IN ?? '7d'
