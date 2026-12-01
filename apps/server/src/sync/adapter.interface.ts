@@ -5,6 +5,8 @@ export interface RawAttachment {
   fileName: string;
   mimeType: string;
   size: number;
+  /** Байты файла, если адаптер смог их получить (для сохранения на диск) */
+  content?: Buffer;
 }
 
 /**

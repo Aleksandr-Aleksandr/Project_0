@@ -74,7 +74,7 @@ export class DiscordAdapter implements ChatProviderAdapter {
 
   /** Обработка realtime-события для этого аккаунта (из fan-out SyncService). */
   async ingestRealtime(message: Message, guild: Guild): Promise<void> {
-    const raw = discordMessageToRaw(
+    const raw = await discordMessageToRaw(
       message,
       guild,
       this.creds.discordUserId,

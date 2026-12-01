@@ -48,15 +48,27 @@ function MessageBubble({ message }: { message: MessageDto }) {
         </div>
         {message.attachments.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {message.attachments.map((a) => (
-              <span
-                key={a.id}
-                className="rounded-md border border-slate-600/60 bg-slate-900/40 px-2 py-1 text-xs text-slate-300"
-                title={`${a.mimeType} • ${(a.size / 1024).toFixed(0)} КБ`}
-              >
-                📎 {a.fileName}
-              </span>
-            ))}
+            {message.attachments.map((a) =>
+              a.downloadable ? (
+                <a
+                  key={a.id}
+                  href={`/api/attachments/${a.id}`}
+                  download={a.fileName}
+                  title={`Скачать (${(a.size / 1024).toFixed(0)} КБ)`}
+                  className="rounded-md border border-sky-800 bg-sky-950/40 px-2 py-1 text-xs text-sky-300 transition hover:border-sky-600 hover:bg-sky-900/50"
+                >
+                  📎 {a.fileName}
+                </a>
+              ) : (
+                <span
+                  key={a.id}
+                  title={`${a.mimeType} • ${(a.size / 1024).toFixed(0)} КБ — файл недоступен (получен до включения скачивания)`}
+                  className="cursor-not-allowed rounded-md border border-slate-600/60 bg-slate-900/40 px-2 py-1 text-xs text-slate-400 opacity-60"
+                >
+                  📎 {a.fileName}
+                </span>
+              ),
+            )}
           </div>
         )}
       </div>

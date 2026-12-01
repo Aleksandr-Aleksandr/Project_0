@@ -48,6 +48,8 @@ export interface AttachmentDto {
   fileName: string;
   mimeType: string;
   size: number;
+  /** Файл сохранён на сервере и доступен для скачивания */
+  downloadable: boolean;
 }
 
 export interface ChatDto {

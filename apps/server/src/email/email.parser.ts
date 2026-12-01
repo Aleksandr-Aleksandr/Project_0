@@ -14,7 +14,12 @@ export interface ParsedEmail {
   toAddresses: string[];
   date: Date;
   text: string | null;
-  attachments: Array<{ fileName: string; mimeType: string; size: number }>;
+  attachments: Array<{
+    fileName: string;
+    mimeType: string;
+    size: number;
+    content: Buffer;
+  }>;
 }
 
 function stripAngle(value: string | null | undefined): string | null {
@@ -128,6 +133,7 @@ export async function parseRawEmail(source: Buffer): Promise<ParsedEmail> {
       fileName: a.filename ?? 'attachment',
       mimeType: a.contentType,
       size: a.size,
+      content: Buffer.isBuffer(a.content) ? a.content : Buffer.alloc(0),
     })),
   };
 }

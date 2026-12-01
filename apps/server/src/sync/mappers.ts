@@ -21,7 +21,13 @@ export type MessageWithAttachments = Message & {
 };
 
 export function toAttachmentDto(a: MessageWithAttachments['attachments'][number]): AttachmentDto {
-  return { id: a.id, fileName: a.fileName, mimeType: a.mimeType, size: a.size };
+  return {
+    id: a.id,
+    fileName: a.fileName,
+    mimeType: a.mimeType,
+    size: a.size,
+    downloadable: Boolean(a.storagePath),
+  };
 }
 
 export function toChatDto(chat: Chat): ChatDto {

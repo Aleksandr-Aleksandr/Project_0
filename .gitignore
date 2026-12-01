@@ -6,6 +6,9 @@ dist/
 build/
 *.tsbuildinfo
 
+# Загруженные вложения (пользовательские файлы)
+apps/server/uploads/
+
 # Секреты и окружение
 .env
 .env.local

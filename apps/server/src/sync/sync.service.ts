@@ -8,6 +8,13 @@ import {
 } from '@nestjs/common';
 import { AccountStatus, Direction } from '@chatagg/shared';
 import type { Prisma, Provider } from '@prisma/client';
+import { promises as fs } from 'node:fs';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import {
+  ATTACHMENT_MAX_BYTES,
+  ATTACHMENTS_DIR,
+} from '../attachments/attachments.config';
 import { CryptoService } from '../crypto/crypto.service';
 import {
   DiscordAdapter,
@@ -20,7 +27,11 @@ import { DiscordService } from '../discord/discord.service';
 import { EmailAdapter, type EmailCredentials } from '../email/email.adapter';
 import { EventsGateway } from '../events/events.gateway';
 import { PrismaService } from '../prisma/prisma.service';
-import type { ChatProviderAdapter, RawIncomingMessage } from './adapter.interface';
+import type {
+  ChatProviderAdapter,
+  RawAttachment,
+  RawIncomingMessage,
+} from './adapter.interface';
 import {
   toChatDto,
   toMessageDto,
@@ -191,6 +202,12 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
   ): Promise<void> {
     const chat = await this.upsertChat(accountId, userId, provider, raw);
 
+    // Сохраняем содержимое вложений на диск (если адаптер его отдал)
+    const preparedAttachments = await this.prepareAttachments(
+      accountId,
+      raw.attachments,
+    );
+
     const created = await this.prisma.message
       .create({
         data: {
@@ -203,13 +220,7 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
           direction:
             raw.direction === Direction.OUTGOING ? 'OUTGOING' : 'INCOMING',
           sentAt: raw.sentAt,
-          attachments: {
-            create: raw.attachments.map((a) => ({
-              fileName: a.fileName,
-              mimeType: a.mimeType,
-              size: a.size,
-            })),
-          },
+          attachments: { create: preparedAttachments },
         },
         include: { attachments: true },
       })
@@ -374,6 +385,49 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
   }
 
   // ---------------------------------------------------------------- private
+
+  /** Записывает файлы вложений на диск; при ошибке/лимите — только метаданные. */
+  private async prepareAttachments(
+    accountId: string,
+    attachments: RawAttachment[],
+  ): Promise<
+    Array<{
+      fileName: string;
+      mimeType: string;
+      size: number;
+      storagePath?: string;
+    }>
+  > {
+    if (!attachments.length) return [];
+    return Promise.all(
+      attachments.map(async (a) => {
+        const base = {
+          fileName: a.fileName,
+          mimeType: a.mimeType,
+          size: a.size,
+        };
+        if (
+          !a.content ||
+          a.content.length === 0 ||
+          a.content.length > ATTACHMENT_MAX_BYTES
+        ) {
+          return base;
+        }
+        try {
+          const dir = join(ATTACHMENTS_DIR, accountId);
+          await fs.mkdir(dir, { recursive: true });
+          const storagePath = `${accountId}/${randomUUID()}`;
+          await fs.writeFile(join(ATTACHMENTS_DIR, storagePath), a.content);
+          return { ...base, storagePath };
+        } catch (err) {
+          this.logger.warn(
+            `Не удалось сохранить вложение ${a.fileName}: ${(err as Error).message}`,
+          );
+          return base;
+        }
+      }),
+    );
+  }
 
   private async upsertChat(
     accountId: string,
