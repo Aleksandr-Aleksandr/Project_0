@@ -29,6 +29,8 @@ export interface RawIncomingMessage {
   references?: string[];
   /** Для почты: адреса получателей (для определения собеседника) */
   recipients?: string[];
+  /** Для почты: тема письма (для reply-заголовков) */
+  subject?: string;
   /** Провайдер-специфичный контекст чата (сохраняется в Chat.meta) */
   chatMeta?: Record<string, unknown>;
 }

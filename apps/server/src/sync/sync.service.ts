@@ -39,12 +39,14 @@ import {
   type MessageWithAttachments,
 } from './mappers';
 
-/** Контекст email-треда, необходимый для корректных reply-заголовков. */
+/** Контекст email-чата, необходимый для корректных reply-заголовков. */
 interface EmailChatMeta {
   counterpart: string;
   subject: string;
   lastMessageId: string;
   references: string[];
+  /** ISO-время последнего обработанного письма — арбитр «свежести» meta */
+  lastAt?: string;
 }
 
 const RETRY_ERROR_ACCOUNTS_MS = 5 * 60 * 1000;
@@ -62,6 +64,11 @@ function mergeEmailMeta(
   const counterpart = isIncoming
     ? (raw.senderExternalId ?? prev.counterpart ?? '')
     : (prev.counterpart || raw.recipients?.[0] || '');
+
+  // subject/lastMessageId берём от самого свежего письма (для правильного Re:)
+  const prevAt = prev.lastAt ? new Date(prev.lastAt).getTime() : 0;
+  const isNewer = raw.sentAt.getTime() >= prevAt;
+
   const references = [
     ...(prev.references ?? []),
     ...(raw.references ?? []),
@@ -69,11 +76,15 @@ function mergeEmailMeta(
   ]
     .filter((value, index, arr) => Boolean(value) && arr.indexOf(value) === index)
     .slice(-20);
+
   return {
     counterpart,
-    subject: prev.subject || raw.chatTitle,
-    lastMessageId: raw.externalId,
+    subject: isNewer
+      ? (raw.subject ?? prev.subject ?? '(Без темы)')
+      : (prev.subject ?? raw.subject ?? '(Без темы)'),
+    lastMessageId: isNewer ? raw.externalId : (prev.lastMessageId ?? raw.externalId),
     references,
+    lastAt: (isNewer ? raw.sentAt : new Date(prevAt || 0)).toISOString(),
   };
 }
 
@@ -314,9 +325,17 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
     const shouldBumpLast =
       !chat.lastMessageAt || raw.sentAt > chat.lastMessageAt;
 
+    // Email: если чат был создан по исходящему (title = голый адрес),
+    // а пришло входящее с именем — улучшаем заголовок
+    const improveTitle =
+      provider === 'EMAIL' &&
+      chat.title.includes('@') &&
+      Boolean(raw.chatTitle) &&
+      !raw.chatTitle.includes('@');
+
     // Мета чата: для почты — email-контекст, для остальных — generic-merge
     const newMeta: Record<string, unknown> =
-      chat.provider === 'EMAIL'
+      provider === 'EMAIL'
         ? (mergeEmailMeta(chat.meta, raw, isIncoming) as unknown as Record<string, unknown>)
         : {
             ...((chat.meta ?? {}) as Record<string, unknown>),
@@ -326,6 +345,7 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
     const updatedChat = await this.prisma.chat.update({
       where: { id: chat.id },
       data: {
+        ...(improveTitle ? { title: raw.chatTitle } : {}),
         ...(shouldBumpLast ? { lastMessageAt: raw.sentAt } : {}),
         ...(isIncoming ? { unreadCount: { increment: 1 } } : {}),
         meta: newMeta as unknown as Prisma.InputJsonValue,
@@ -509,7 +529,8 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
         provider,
         externalId: raw.chatExternalId,
         title: raw.chatTitle || '(Без темы)',
-        type: 'THREAD',
+        // Email — чат на собеседника (DM); Discord — канал (THREAD)
+        type: provider === 'EMAIL' ? 'DM' : 'THREAD',
       },
     });
   }

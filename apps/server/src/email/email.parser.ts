@@ -90,25 +90,23 @@ export function normalizeSubject(subject: string): string {
   return s || '(Без темы)';
 }
 
-/** Тема, которую показываем в заголовке чата. */
-export function chatTitleFor(subject: string): string {
-  return normalizeSubject(subject);
+/** Ключ чата почты: один чат на собеседника (как в мессенджерах). */
+export function counterKey(counterpart: string): string {
+  return `counter:${counterpart.toLowerCase()}`;
 }
 
 /**
- * Ключ треда: по корню цепочки References, иначе — по нормализованной теме
- * + собеседнику (чтобы независимые письма одной темы не склеивались).
+ * Заголовок чата: имя собеседника. Для входящих — имя отправителя
+ * (fallback: адрес), для исходящих — адрес первого получателя.
  */
-export function threadKeyFor(
-  parsed: Pick<ParsedEmail, 'references' | 'inReplyTo' | 'subject'>,
-  counterpart: string,
+export function emailChatTitle(
+  parsed: Pick<ParsedEmail, 'fromAddress' | 'fromName' | 'toAddresses'>,
+  direction: Direction,
 ): string {
-  const root =
-    parsed.references[0] ??
-    stripAngle(parsed.inReplyTo) ??
-    null;
-  if (root) return `mid:${root}`;
-  return `subj:${normalizeSubject(parsed.subject).toLowerCase()}|${counterpart.toLowerCase()}`;
+  if (direction === Direction.INCOMING) {
+    return parsed.fromName || parsed.fromAddress;
+  }
+  return parsed.toAddresses[0] ?? parsed.fromAddress;
 }
 
 /**

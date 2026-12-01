@@ -6,10 +6,11 @@ import { randomUUID } from 'node:crypto';
 import type { SmtpImapConfig } from './email.presets';
 import { describeImapError, describeSmtpError } from './email.errors';
 import {
-  chatTitleFor,
+  counterKey,
   counterpartFor,
+  emailChatTitle,
+  normalizeSubject,
   parseRawEmail,
-  threadKeyFor,
 } from './email.parser';
 import type {
   AdapterCallbacks,
@@ -278,8 +279,8 @@ export class EmailAdapter implements ChatProviderAdapter {
     const counterpart = counterpartFor(parsed, direction);
     const raw: RawIncomingMessage = {
       externalId: parsed.messageId,
-      chatExternalId: threadKeyFor(parsed, counterpart),
-      chatTitle: chatTitleFor(parsed.subject),
+      chatExternalId: counterKey(counterpart),
+      chatTitle: emailChatTitle(parsed, direction),
       senderName: parsed.fromName,
       senderExternalId: parsed.fromAddress,
       text: parsed.text,
@@ -288,6 +289,7 @@ export class EmailAdapter implements ChatProviderAdapter {
       attachments: parsed.attachments,
       references: parsed.references,
       recipients: parsed.toAddresses,
+      subject: normalizeSubject(parsed.subject),
     };
     await this.cb.ingest(raw);
   }
