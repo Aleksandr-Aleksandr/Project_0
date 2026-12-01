@@ -31,6 +31,18 @@ const BACKFILL_DAYS = 30;
 const BACKFILL_LIMIT_PER_FOLDER = 200;
 const SENT_SYNC_INTERVAL_MS = 120_000;
 const RECONNECT_DELAY_MS = 5_000;
+const MAX_SYNC_FOLDERS = 15;
+
+/** Папки, которые не синхронизируем (мусор, черновики, спам). */
+const EXCLUDED_SPECIAL_USE = new Set([
+  '\\Trash',
+  '\\Junk',
+  '\\Spam',
+  '\\Bulk',
+  '\\Drafts',
+  '\\Nsjunk',
+  '\\Nsdrafts',
+]);
 
 /**
  * Проверка креденшелов перед сохранением: короткие таймауты,
@@ -91,6 +103,7 @@ export class EmailAdapter implements ChatProviderAdapter {
   private sentTimer: NodeJS.Timeout | null = null;
   private idleGeneration = 0;
   private sentPath: string | null | undefined; // undefined = ещё не искали
+  private syncFolders: string[] = [];
   private readonly lastUid = new Map<string, number>();
 
   constructor(
@@ -108,12 +121,20 @@ export class EmailAdapter implements ChatProviderAdapter {
     });
 
     await this.connect();
-    await this.backfill('INBOX', Direction.INCOMING);
-    const sent = await this.resolveSentFolder();
-    if (sent) await this.backfill(sent, Direction.OUTGOING);
+    this.sentPath = await this.resolveSentFolder();
+    this.syncFolders = await this.resolveSyncFolders();
+    for (const folder of this.syncFolders) {
+      try {
+        await this.backfill(folder);
+      } catch (err) {
+        this.logger.warn(
+          `Backfill папки ${folder} не удался: ${(err as Error).message}`,
+        );
+      }
+    }
     this.startIdle();
     this.sentTimer = setInterval(() => {
-      void this.syncSentFolder();
+      void this.syncAllFolders();
     }, SENT_SYNC_INTERVAL_MS);
 
     await this.cb.setStatus(AccountStatus.CONNECTED);
@@ -214,8 +235,7 @@ export class EmailAdapter implements ChatProviderAdapter {
     try {
       await this.cb.setStatus(AccountStatus.PENDING);
       await this.connect();
-      await this.syncFolder('INBOX', Direction.INCOMING);
-      await this.syncSentFolder();
+      await this.syncAllFolders();
       this.startIdle();
       await this.cb.setStatus(AccountStatus.CONNECTED);
       this.logger.log('Переподключение к почте успешно');
@@ -231,7 +251,7 @@ export class EmailAdapter implements ChatProviderAdapter {
   }
 
   /** Первичная загрузка: последние N дней, не больше лимита на папку. */
-  private async backfill(folder: string, direction: Direction): Promise<void> {
+  private async backfill(folder: string): Promise<void> {
     const client = this.requireClient();
     const lock = await client.getMailboxLock(folder);
     try {
@@ -246,7 +266,7 @@ export class EmailAdapter implements ChatProviderAdapter {
         : Math.max(0, box.uidNext - 1);
       this.lastUid.set(folder, Math.max(this.lastUid.get(folder) ?? 0, maxUid));
       if (uids.length) {
-        await this.fetchAndIngest(uids, direction);
+        await this.fetchAndIngest(uids, folder);
       }
       this.logger.log(`Backfill ${folder}: обработано ${uids.length} писем`);
     } finally {
@@ -256,13 +276,13 @@ export class EmailAdapter implements ChatProviderAdapter {
 
   private async fetchAndIngest(
     uids: number[],
-    direction: Direction,
+    folder: string,
   ): Promise<void> {
     const client = this.requireClient();
     for await (const msg of client.fetch(uids, { source: true }, { uid: true })) {
       if (!msg.source) continue;
       try {
-        await this.ingestSource(msg.source, direction);
+        await this.ingestSource(msg.source, folder);
       } catch (err) {
         this.logger.warn(
           `Не удалось обработать письмо uid=${msg.uid}: ${(err as Error).message}`,
@@ -273,14 +293,27 @@ export class EmailAdapter implements ChatProviderAdapter {
 
   private async ingestSource(
     source: Buffer,
-    direction: Direction,
+    folder: string,
   ): Promise<void> {
     const parsed = await parseRawEmail(source);
+    const fromSelf =
+      parsed.fromAddress.toLowerCase() === this.creds.address.toLowerCase();
+    // Направление: в Sent — исходящее; в остальных — по отправителю
+    const direction =
+      folder === this.sentPath || fromSelf
+        ? Direction.OUTGOING
+        : Direction.INCOMING;
+
     const counterpart = counterpartFor(parsed, direction);
+    const isSelfChat =
+      counterpart.toLowerCase() === this.creds.address.toLowerCase();
+
     const raw: RawIncomingMessage = {
       externalId: parsed.messageId,
       chatExternalId: counterKey(counterpart),
-      chatTitle: emailChatTitle(parsed, direction),
+      chatTitle: isSelfChat
+        ? 'Мои письма'
+        : emailChatTitle(parsed, direction),
       senderName: parsed.fromName,
       senderExternalId: parsed.fromAddress,
       text: parsed.text,
@@ -317,7 +350,7 @@ export class EmailAdapter implements ChatProviderAdapter {
   private async onExists(path: string): Promise<void> {
     if (path.toUpperCase() !== 'INBOX') return;
     try {
-      await this.syncFolder('INBOX', Direction.INCOMING);
+      await this.syncFolder('INBOX');
     } catch (err) {
       this.logger.warn(
         `Ошибка обработки нового письма: ${(err as Error).message}`,
@@ -326,10 +359,7 @@ export class EmailAdapter implements ChatProviderAdapter {
   }
 
   /** Догоняем новые письма в папке с прошлого известного UID. */
-  private async syncFolder(
-    folder: string,
-    direction: Direction,
-  ): Promise<void> {
+  private async syncFolder(folder: string): Promise<void> {
     const client = this.requireClient();
     const found = await client.search({}, { uid: true });
     const uids = Array.isArray(found) ? found : [];
@@ -337,23 +367,41 @@ export class EmailAdapter implements ChatProviderAdapter {
     const fresh = uids.filter((uid) => uid > last);
     if (!fresh.length) return;
     this.lastUid.set(folder, fresh[fresh.length - 1] as number);
-    await this.fetchAndIngest(fresh, direction);
+    await this.fetchAndIngest(fresh, folder);
     this.logger.log(`${folder}: новых писем ${fresh.length}`);
   }
 
-  private async syncSentFolder(): Promise<void> {
-    if (this.sentPath === null) return;
-    if (this.sentPath === undefined) {
-      this.sentPath = await this.resolveSentFolder();
-      if (this.sentPath === null || this.sentPath === undefined) return;
+  /** Периодический синк всех отслеживаемых папок (кроме INBOX — он под IDLE). */
+  private async syncAllFolders(): Promise<void> {
+    for (const folder of this.syncFolders) {
+      if (folder.toUpperCase() === 'INBOX') continue;
+      try {
+        await this.syncFolder(folder);
+      } catch (err) {
+        this.logger.warn(
+          `Синк папки ${folder} не удался: ${(err as Error).message}`,
+        );
+      }
     }
-    try {
-      await this.syncFolder(this.sentPath, Direction.OUTGOING);
-    } catch (err) {
-      this.logger.warn(
-        `Синхронизация Sent не удалась: ${(err as Error).message}`,
-      );
+  }
+
+  /** Папки для синка: все, кроме мусорных (черновики/спам/корзина). */
+  private async resolveSyncFolders(): Promise<string[]> {
+    const client = this.requireClient();
+    const boxes = await client.list();
+    if (!Array.isArray(boxes)) return ['INBOX'];
+    const folders = boxes
+      .filter((box) => {
+        const specialUse = (box.specialUse ?? '').split(' ');
+        return !specialUse.some((use) => EXCLUDED_SPECIAL_USE.has(use));
+      })
+      .map((box) => box.path)
+      .slice(0, MAX_SYNC_FOLDERS);
+    if (!folders.some((f) => f.toUpperCase() === 'INBOX')) {
+      folders.unshift('INBOX');
     }
+    this.logger.log(`Папки для синка: ${folders.join(', ')}`);
+    return folders;
   }
 
   /** Папка «Отправленные» через special-use атрибут (локали различаются). */
