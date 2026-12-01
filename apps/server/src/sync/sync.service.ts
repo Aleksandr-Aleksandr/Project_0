@@ -47,6 +47,8 @@ interface EmailChatMeta {
   references: string[];
 }
 
+const RETRY_ERROR_ACCOUNTS_MS = 5 * 60 * 1000;
+
 function isUniqueViolation(err: unknown): boolean {
   return (err as { code?: string }).code === 'P2002';
 }
@@ -83,6 +85,7 @@ function mergeEmailMeta(
 export class SyncService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(SyncService.name);
   private readonly adapters = new Map<string, ChatProviderAdapter>();
+  private retryTimer: NodeJS.Timeout | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -110,9 +113,35 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
         );
       }
     }
+
+    // Self-healing: аккаунты в ERROR (сетевые сбои) ретраим каждые 5 минут
+    this.retryTimer = setInterval(() => {
+      void this.retryErrorAccounts();
+    }, RETRY_ERROR_ACCOUNTS_MS);
+  }
+
+  /** Периодический перезапуск аккаунтов, упавших из-за сетевых сбоев. */
+  private async retryErrorAccounts(): Promise<void> {
+    const errored = await this.prisma.providerAccount.findMany({
+      where: { status: 'ERROR' },
+    });
+    for (const account of errored) {
+      this.logger.log(`Ретрай аккаунта ${account.id} после ошибки`);
+      try {
+        await this.startAccount(account.id);
+      } catch (err) {
+        this.logger.warn(
+          `Ретрай аккаунта ${account.id} не удался: ${(err as Error).message}`,
+        );
+      }
+    }
   }
 
   async onModuleDestroy(): Promise<void> {
+    if (this.retryTimer) {
+      clearInterval(this.retryTimer);
+      this.retryTimer = null;
+    }
     const ids = [...this.adapters.keys()];
     for (const id of ids) {
       await this.stopAdapter(id);

@@ -6,6 +6,20 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 
+/**
+ * Предохранитель процесса: агрегатор держит много внешних соединений
+ * (IMAP, Discord WebSocket), и сетевые сбои в недрах библиотек могут
+ * выбрасывать uncaught error. Логируем и продолжаем работать,
+ * вместо того чтобы ронять весь сервис.
+ */
+process.on('uncaughtException', (err) => {
+  console.error(`[uncaughtException] ${err.stack ?? err.message}`);
+});
+process.on('unhandledRejection', (reason) => {
+  const message = reason instanceof Error ? (reason.stack ?? reason.message) : String(reason);
+  console.warn(`[unhandledRejection] ${message}`);
+});
+
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
 
