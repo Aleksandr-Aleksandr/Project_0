@@ -4,6 +4,7 @@ import { ImapFlow } from 'imapflow';
 import { createTransport, type Transporter } from 'nodemailer';
 import { randomUUID } from 'node:crypto';
 import type { SmtpImapConfig } from './email.presets';
+import { describeImapError, describeSmtpError } from './email.errors';
 import {
   chatTitleFor,
   counterpartFor,
@@ -55,7 +56,7 @@ export async function verifyEmailCredentials(
     await client.mailboxOpen('INBOX');
     await client.logout();
   } catch (err) {
-    throw new Error(`IMAP: ${(err as Error).message}`);
+    throw new Error(describeImapError(err));
   }
 
   const transporter = createTransport({
@@ -68,7 +69,7 @@ export async function verifyEmailCredentials(
   try {
     await transporter.verify();
   } catch (err) {
-    throw new Error(`SMTP: ${(err as Error).message}`);
+    throw new Error(describeSmtpError(err));
   } finally {
     transporter.close();
   }
@@ -175,7 +176,9 @@ export class EmailAdapter implements ChatProviderAdapter {
       socketTimeout: 300_000,
     });
     client.on('error', (err: Error) => {
-      this.logger.warn(`IMAP (${this.creds.address}): ${err.message}`);
+      this.logger.warn(
+        `IMAP (${this.creds.address}): ${describeImapError(err)}`,
+      );
     });
     client.on('close', () => {
       this.socketOpen = false;

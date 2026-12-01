@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { Provider } from '@chatagg/shared';
 import {
   verifyEmailCredentials,
@@ -20,6 +25,8 @@ export interface AccountPublicDto {
 
 @Injectable()
 export class AccountsService {
+  private readonly logger = new Logger(AccountsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly crypto: CryptoService,
@@ -71,6 +78,9 @@ export class AccountsService {
     try {
       await verifyEmailCredentials(creds);
     } catch (err) {
+      this.logger.warn(
+        `Подключение почты не удалось (user ${userId}, ${creds.address}): ${(err as Error).message}`,
+      );
       throw new BadRequestException(
         `Не удалось подключиться к почте. ${(err as Error).message}`,
       );

@@ -10,28 +10,36 @@ interface PresetOption {
   id: string;
   label: string;
   hint: string;
+  helpUrl?: string;
+  helpLabel?: string;
 }
 
 const PRESETS: PresetOption[] = [
   {
     id: 'gmail',
     label: 'Gmail',
-    hint: 'Пароль приложения (2FA → Пароли приложений)',
+    hint: 'Обычный пароль не подойдёт — создайте пароль приложения.',
+    helpUrl: 'https://myaccount.google.com/apppasswords',
+    helpLabel: 'Создать пароль приложения Google',
   },
   {
     id: 'yandex',
     label: 'Яндекс.Почта',
-    hint: 'Пароль приложения в настройках безопасности',
+    hint: 'Нужен пароль приложения + включённый IMAP в настройках почты.',
+    helpUrl: 'https://id.yandex.ru/security/app-passwords',
+    helpLabel: 'Пароли приложений Яндекса',
   },
   {
     id: 'mailru',
     label: 'Mail.ru',
-    hint: 'Пароль для внешних приложений в настройках безопасности',
+    hint: 'Нужен пароль для внешних приложений в настройках безопасности.',
+    helpUrl: 'https://account.mail.ru/user/2-step-auth/passwords/',
+    helpLabel: 'Пароли для внешних приложений Mail.ru',
   },
   {
     id: 'outlook',
     label: 'Outlook / Office365',
-    hint: 'Может потребовать вход по OAuth',
+    hint: 'Может потребовать вход по OAuth (в разработке).',
   },
   { id: 'custom', label: 'Другой (вручную)', hint: '' },
 ];
@@ -184,7 +192,17 @@ export function SettingsPage() {
               </select>
               {activePreset?.hint && (
                 <p className="mt-1 text-xs text-slate-500">
-                  {activePreset.hint}
+                  {activePreset.hint}{' '}
+                  {activePreset.helpUrl && (
+                    <a
+                      href={activePreset.helpUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-sky-400 hover:underline"
+                    >
+                      {activePreset.helpLabel ?? 'Подробная инструкция'}
+                    </a>
+                  )}
                 </p>
               )}
             </div>
