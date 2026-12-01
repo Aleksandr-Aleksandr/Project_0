@@ -1,4 +1,5 @@
 import { simpleParser, type AddressObject, type EmailAddress } from 'mailparser';
+import { convert as htmlToText } from 'html-to-text';
 import { Direction } from '@chatagg/shared';
 
 /** Распарсенное письмо — всё, что нужно для трединга и записи в БД. */
@@ -43,18 +44,23 @@ function addressObjectToList(
   return arr.flatMap((o) => o.value ?? []);
 }
 
-function stripHtml(html: string): string {
-  return html
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|tr|li|h[1-6])>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/[ \t]+/g, ' ')
+/**
+ * HTML → чистый текст: html-to-text правильно раскрывает таблицы и сущности,
+ * затем нормализуем отступы исходника (письма свёрстаны с глубокими
+ * отступами — отсюда «огромные пробелы»), убираем трекеры-картинки.
+ */
+function htmlToPlainText(html: string): string {
+  const converted = htmlToText(html, {
+    wordwrap: false,
+    selectors: [
+      { selector: 'img', format: 'skip' },
+      { selector: 'a', options: { hideLinkHrefIfSameAsText: true } },
+    ],
+  });
+  return converted
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+    .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
@@ -106,7 +112,8 @@ export function counterpartFor(
 }
 
 export async function parseRawEmail(source: Buffer): Promise<ParsedEmail> {
-  const parsed = await simpleParser(source, { skipHtmlToText: false });
+  // skipHtmlToText: используем собственную конвертацию (качественнее для рассылок)
+  const parsed = await simpleParser(source, { skipHtmlToText: true });
   const fromList = addressObjectToList(parsed.from);
   const from = fromList[0]?.address ?? '';
   const fromName = fromList[0]?.name || from;
@@ -118,7 +125,7 @@ export async function parseRawEmail(source: Buffer): Promise<ParsedEmail> {
     .filter((r): r is string => Boolean(r));
   const text =
     (parsed.text && parsed.text.trim()) ||
-    (parsed.html ? stripHtml(parsed.html) : null);
+    (parsed.html ? htmlToPlainText(parsed.html) : null);
   return {
     messageId,
     references,
