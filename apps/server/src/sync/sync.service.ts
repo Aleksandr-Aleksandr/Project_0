@@ -218,7 +218,28 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
         throw err;
       });
 
-    if (!created) return; // дубликат — сообщение уже в базе
+    if (!created) {
+      // Дубликат сообщения — но meta чата мог устареть (например, создан
+      // старой версией кода). Self-heal: подтягиваем недостающие поля.
+      if (raw.chatMeta) {
+        const current = (chat.meta ?? {}) as Record<string, unknown>;
+        const needsUpdate = Object.entries(raw.chatMeta).some(
+          ([key, value]) => current[key] !== value,
+        );
+        if (needsUpdate) {
+          await this.prisma.chat.update({
+            where: { id: chat.id },
+            data: {
+              meta: {
+                ...current,
+                ...raw.chatMeta,
+              } as unknown as Prisma.InputJsonValue,
+            },
+          });
+        }
+      }
+      return;
+    }
 
     const isIncoming = raw.direction !== Direction.OUTGOING;
     const shouldBumpLast =
