@@ -7,7 +7,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { AccountStatus, Direction } from '@chatagg/shared';
-import type { Prisma } from '@prisma/client';
+import type { Prisma, Provider } from '@prisma/client';
 import { CryptoService } from '../crypto/crypto.service';
 import {
   DiscordAdapter,
@@ -123,7 +123,8 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
         account.credentials,
       );
       adapter = new EmailAdapter(creds, {
-        ingest: (message) => this.ingest(account.id, account.userId, message),
+        ingest: (message) =>
+          this.ingest(account.id, account.userId, account.provider, message),
         setStatus: (status, error) =>
           this.persistStatus(account.id, status, error),
       });
@@ -136,7 +137,8 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
         creds,
         this.discord,
         {
-          ingest: (message) => this.ingest(account.id, account.userId, message),
+          ingest: (message) =>
+            this.ingest(account.id, account.userId, account.provider, message),
           setStatus: (status, error) =>
             this.persistStatus(account.id, status, error),
         },
@@ -184,9 +186,10 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
   async ingest(
     accountId: string,
     userId: string,
+    provider: Provider,
     raw: RawIncomingMessage,
   ): Promise<void> {
-    const chat = await this.upsertChat(accountId, userId, raw);
+    const chat = await this.upsertChat(accountId, userId, provider, raw);
 
     const created = await this.prisma.message
       .create({
@@ -301,7 +304,7 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
       senderLabel = chat.account.label ?? 'Я';
     }
 
-    await this.ingest(chat.providerAccountId, userId, {
+    await this.ingest(chat.providerAccountId, userId, chat.provider, {
       externalId: result.messageId,
       chatExternalId: chat.externalId,
       chatTitle: chat.title,
@@ -354,6 +357,7 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
   private async upsertChat(
     accountId: string,
     userId: string,
+    provider: Provider,
     raw: RawIncomingMessage,
   ) {
     const existing = await this.prisma.chat.findUnique({
@@ -369,7 +373,7 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
       data: {
         providerAccountId: accountId,
         userId,
-        provider: 'EMAIL',
+        provider,
         externalId: raw.chatExternalId,
         title: raw.chatTitle || '(Без темы)',
         type: 'THREAD',
