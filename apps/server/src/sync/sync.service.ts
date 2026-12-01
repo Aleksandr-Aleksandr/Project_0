@@ -259,8 +259,9 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
       });
 
     if (!created) {
-      // Дубликат сообщения — но meta чата мог устареть (например, создан
-      // старой версией кода). Self-heal: подтягиваем недостающие поля.
+      // Дубликат сообщения. Self-heal: чат и сообщение могли быть записаны
+      // старой версией кода (кривой текст, meta без полей, без вложений) —
+      // подтягиваем свежие данные из повторного разбора.
       if (raw.chatMeta) {
         const current = (chat.meta ?? {}) as Record<string, unknown>;
         const needsUpdate = Object.entries(raw.chatMeta).some(
@@ -276,6 +277,34 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
               } as unknown as Prisma.InputJsonValue,
             },
           });
+        }
+      }
+
+      const existing = await this.prisma.message.findUnique({
+        where: {
+          chatId_externalId: { chatId: chat.id, externalId: raw.externalId },
+        },
+        select: { id: true, text: true, attachments: { select: { id: true } } },
+      });
+      if (existing) {
+        // Обновляем текст, если свежий разбор отличается (конвертер улучшился)
+        if (raw.text && raw.text !== existing.text) {
+          await this.prisma.message.update({
+            where: { id: existing.id },
+            data: { text: raw.text },
+          });
+        }
+        // Дополняем вложения, если раньше они не сохранялись
+        if (existing.attachments.length === 0 && raw.attachments.length > 0) {
+          const prepared = await this.prepareAttachments(
+            accountId,
+            raw.attachments,
+          );
+          if (prepared.length) {
+            await this.prisma.attachment.createMany({
+              data: prepared.map((a) => ({ ...a, messageId: existing.id })),
+            });
+          }
         }
       }
       return;

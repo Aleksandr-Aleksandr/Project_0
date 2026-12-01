@@ -46,9 +46,20 @@ function addressObjectToList(
 
 /**
  * HTML → чистый текст: html-to-text правильно раскрывает таблицы и сущности,
- * затем нормализуем отступы исходника (письма свёрстаны с глубокими
- * отступами — отсюда «огромные пробелы»), убираем трекеры-картинки.
+ * затем нормализуем отступы исходника и типографские юникод-пробелы
+ * (hair space и т.п. — источник «огромных пробелов»), убираем трекеры.
  */
+function normalizeText(input: string): string {
+  return input
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/[\u00A0\u2002-\u200A\u202F\u205F\u3000]/g, ' ')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function htmlToPlainText(html: string): string {
   const converted = htmlToText(html, {
     wordwrap: false,
@@ -57,12 +68,7 @@ function htmlToPlainText(html: string): string {
       { selector: 'a', options: { hideLinkHrefIfSameAsText: true } },
     ],
   });
-  return converted
-    .split('\n')
-    .map((line) => line.replace(/[ \t]+/g, ' ').trim())
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  return normalizeText(converted);
 }
 
 /** Убирает Re:/Fwd:/Fw: префиксы и нормализует пробелы. */
@@ -123,9 +129,11 @@ export async function parseRawEmail(source: Buffer): Promise<ParsedEmail> {
   const references = refList
     .map((r) => stripAngle(r))
     .filter((r): r is string => Boolean(r));
-  const text =
-    (parsed.text && parsed.text.trim()) ||
-    (parsed.html ? htmlToPlainText(parsed.html) : null);
+  const text = parsed.text && parsed.text.trim()
+    ? normalizeText(parsed.text)
+    : parsed.html
+      ? htmlToPlainText(parsed.html)
+      : null;
   return {
     messageId,
     references,
