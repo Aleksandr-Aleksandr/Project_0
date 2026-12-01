@@ -67,12 +67,28 @@ export class DiscordService implements OnModuleInit, OnModuleDestroy {
     });
 
     this.client = client;
+    await this.loginWithRetry(client, token);
+  }
+
+  /** Логин с повторами: сеть при старте может быть недоступна. */
+  private async loginWithRetry(
+    client: Client,
+    token: string,
+    attempt = 1,
+  ): Promise<void> {
     try {
       await client.login(token);
     } catch (err) {
       this.logger.error(
-        `Не удалось войти Discord-ботом: ${(err as Error).message}`,
+        `Discord login (попытка ${attempt}) не удался: ${(err as Error).message}`,
       );
+      if (attempt >= 20) {
+        this.logger.error('Discord login: достигнут лимит попыток');
+        return;
+      }
+      setTimeout(() => {
+        void this.loginWithRetry(client, token, attempt + 1);
+      }, Math.min(10_000 * attempt, 60_000));
     }
   }
 
@@ -93,6 +109,9 @@ export class DiscordService implements OnModuleInit, OnModuleDestroy {
     if (!this.readyPromise) {
       this.readyPromise = new Promise<void>((resolve, reject) => {
         const timer = setTimeout(() => {
+          // ВАЖНО: сбрасываем кэш промиса — иначе отклонённый промис
+          // навсегда заблокировал бы все повторные попытки дождаться бота
+          this.readyPromise = null;
           reject(new Error('Discord-бот не успел запуститься'));
         }, timeoutMs);
         this.client?.once(Events.ClientReady, () => {
