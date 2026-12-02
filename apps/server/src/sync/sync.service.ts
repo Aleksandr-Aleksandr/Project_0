@@ -137,6 +137,14 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
       where: { status: 'ERROR' },
     });
     for (const account of errored) {
+      // Пропускаем аккаунты с живым адаптером — у них свой reconnect-цикл,
+      // полный перезапуск здесь только мешал бы (двойной ретрай)
+      if (this.adapters.has(account.id)) {
+        this.logger.debug(
+          `Аккаунт ${account.id}: адаптер жив, ретрай не требуется`,
+        );
+        continue;
+      }
       this.logger.log(`Ретрай аккаунта ${account.id} после ошибки`);
       try {
         await this.startAccount(account.id);

@@ -100,6 +100,7 @@ export class EmailAdapter implements ChatProviderAdapter {
   private socketOpen = false;
   private reconnectTimer: NodeJS.Timeout | null = null;
   private reconnecting = false;
+  private consecutiveFailures = 0;
   private sentTimer: NodeJS.Timeout | null = null;
   private idleGeneration = 0;
   private sentPath: string | null | undefined; // undefined = ещё не искали
@@ -237,12 +238,21 @@ export class EmailAdapter implements ChatProviderAdapter {
       await this.connect();
       await this.syncAllFolders();
       this.startIdle();
+      this.consecutiveFailures = 0;
       await this.cb.setStatus(AccountStatus.CONNECTED);
       this.logger.log('Переподключение к почте успешно');
     } catch (err) {
+      this.consecutiveFailures += 1;
       this.logger.warn(`Переподключение не удалось: ${(err as Error).message}`);
+      // Первый-второй сбой сети — ещё не «Ошибка»: остаёмся в PENDING.
+      // ERROR ставим только после 3 неудач подряд — чтобы не пугать
+      // пользователя при кратковременных сетевых колебаниях.
+      const status =
+        this.consecutiveFailures >= 3
+          ? AccountStatus.ERROR
+          : AccountStatus.PENDING;
       await this.cb
-        .setStatus(AccountStatus.ERROR, (err as Error).message)
+        .setStatus(status, (err as Error).message)
         .catch(() => undefined);
       this.scheduleReconnect();
     } finally {

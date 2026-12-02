@@ -14,6 +14,9 @@ export function useAccounts() {
   return useQuery({
     queryKey: ['accounts'],
     queryFn: async () => (await api.get<AccountDto[]>('/accounts')).data,
+    // Статус аккаунта меняется на сервере (сетевые сбои/восстановления) —
+    // опрашиваем, чтобы UI не показывал устаревшую «Ошибку»
+    refetchInterval: 15_000,
   });
 }
 
