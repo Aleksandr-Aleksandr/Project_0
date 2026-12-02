@@ -358,6 +358,7 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
         ...(isIncoming ? { unreadCount: { increment: 1 } } : {}),
         meta: newMeta as unknown as Prisma.InputJsonValue,
       },
+      include: { contact: true },
     });
 
     this.events.emitToUser(userId, 'message:new', {

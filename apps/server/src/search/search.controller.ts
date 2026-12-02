@@ -35,7 +35,9 @@ export class SearchController {
         text: { contains: q, mode: 'insensitive' },
       },
       include: {
-        chat: { select: { id: true, title: true, provider: true } },
+        chat: {
+          select: { id: true, title: true, provider: true, contactId: true },
+        },
         attachments: true,
       },
       orderBy: { sentAt: 'desc' },
@@ -46,6 +48,7 @@ export class SearchController {
       ...toMessageDto(m as MessageWithAttachments),
       chatTitle: m.chat.title,
       chatProvider: m.chat.provider,
+      contactId: m.chat.contactId,
     }));
   }
 }

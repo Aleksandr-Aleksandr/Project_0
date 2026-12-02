@@ -1,7 +1,14 @@
 import type { MessageDto } from '@chatagg/shared';
-import { formatMessageTime } from '../lib/format';
+import { formatMessageTime, PROVIDER_LABELS } from '../lib/format';
 
-export function MessageThread({ messages }: { messages: MessageDto[] | undefined }) {
+export function MessageThread({
+  messages,
+  /** Провайдер по chatId — бейдж на пузыре (для объединённых чатов) */
+  providerByChatId,
+}: {
+  messages: MessageDto[] | undefined;
+  providerByChatId?: Record<string, string>;
+}) {
   if (!messages?.length) {
     return (
       <div className="flex flex-1 items-center justify-center text-sm text-slate-500">
@@ -12,13 +19,23 @@ export function MessageThread({ messages }: { messages: MessageDto[] | undefined
   return (
     <div className="flex flex-col gap-3">
       {messages.map((message) => (
-        <MessageBubble key={message.id} message={message} />
+        <MessageBubble
+          key={message.id}
+          message={message}
+          provider={providerByChatId?.[message.chatId]}
+        />
       ))}
     </div>
   );
 }
 
-function MessageBubble({ message }: { message: MessageDto }) {
+function MessageBubble({
+  message,
+  provider,
+}: {
+  message: MessageDto;
+  provider?: string;
+}) {
   const isIncoming = message.direction === 'INCOMING';
   return (
     <div
@@ -36,6 +53,18 @@ function MessageBubble({ message }: { message: MessageDto }) {
             isIncoming ? 'text-slate-400' : 'text-sky-200'
           }`}
         >
+          {provider && (
+            <span
+              className={`shrink-0 rounded px-1 py-0.5 text-[10px] font-medium uppercase ${
+                isIncoming
+                  ? 'bg-slate-700 text-slate-300'
+                  : 'bg-sky-700 text-sky-100'
+              }`}
+              title={PROVIDER_LABELS[provider] ?? provider}
+            >
+              {PROVIDER_LABELS[provider] ?? provider}
+            </span>
+          )}
           <span className="font-medium">
             {isIncoming ? message.senderName : 'Вы'}
           </span>

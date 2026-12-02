@@ -34,7 +34,11 @@ export default function App() {
         }
       >
         <Route index element={<WelcomePane />} />
-        <Route path="chat/:chatId" element={<ChatPage />} />
+        <Route path="chat/:chatId" element={<ChatPage kind="chat" />} />
+        <Route
+          path="contact/:contactId"
+          element={<ChatPage kind="contact" />}
+        />
         <Route path="search" element={<SearchPage />} />
         <Route path="settings" element={<SettingsPage />} />
       </Route>

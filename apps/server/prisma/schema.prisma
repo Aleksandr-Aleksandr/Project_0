@@ -43,8 +43,25 @@ model User {
 
   providerAccounts ProviderAccount[]
   chats            Chat[]
+  contacts         Contact[]
   messages         Message[]
   auditLogs        AuditLog[]
+}
+
+// Объединённый чат («контакт»): группа чатов разных провайдеров, которая
+// показывается пользователю как одна переписка. Сообщения остаются в своих
+// чатах — они лишь «каналы» контакта; это позволяет отвечать по нужному каналу.
+model Contact {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  chats Chat[]
+
+  @@index([userId])
 }
 
 // Подключённый аккаунт внешнего провайдера (Telegram / Discord / Email).
@@ -85,6 +102,9 @@ model Chat {
   // Провайдер-специфичный контекст треда (для почты: получатель, тема,
   // Message-ID последнего письма, References — для правильных reply-заголовков)
   meta              Json?
+  // Если чат входит в объединённый чат (контакт) — ссылка на него
+  contactId         String?
+  contact           Contact?        @relation(fields: [contactId], references: [id], onDelete: SetNull)
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
 
@@ -94,6 +114,7 @@ model Chat {
   // Для fan-out-роутинга realtime-событий (messageCreate бота → все чаты канала)
   @@index([externalId])
   @@index([userId, lastMessageAt])
+  @@index([contactId])
 }
 
 model Message {

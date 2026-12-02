@@ -4,6 +4,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AccountsModule } from './accounts/accounts.module';
 import { AuthModule } from './auth/auth.module';
 import { ChatsModule } from './chats/chats.module';
+import { ContactsModule } from './contacts/contacts.module';
 import { CryptoModule } from './crypto/crypto.module';
 import { DiscordModule } from './discord/discord.module';
 import { EventsModule } from './events/events.module';
@@ -25,6 +26,7 @@ import { SyncModule } from './sync/sync.module';
     AuthModule,
     AccountsModule,
     ChatsModule,
+    ContactsModule,
     MessagesModule,
   ],
   controllers: [AppController],

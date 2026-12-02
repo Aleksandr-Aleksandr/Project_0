@@ -30,7 +30,12 @@ export function toAttachmentDto(a: MessageWithAttachments['attachments'][number]
   };
 }
 
-export function toChatDto(chat: Chat): ChatDto {
+/** Чат с подгруженным контактом (если входит в объединённый чат). */
+export type ChatWithContact = Chat & {
+  contact: { id: string; title: string } | null;
+};
+
+export function toChatDto(chat: ChatWithContact): ChatDto {
   return {
     id: chat.id,
     provider: chat.provider as unknown as Provider,
@@ -39,6 +44,8 @@ export function toChatDto(chat: Chat): ChatDto {
     type: chat.type as unknown as ChatType,
     lastMessageAt: chat.lastMessageAt?.toISOString() ?? null,
     unreadCount: chat.unreadCount,
+    contactId: chat.contact?.id ?? null,
+    contactTitle: chat.contact?.title ?? null,
   };
 }
 

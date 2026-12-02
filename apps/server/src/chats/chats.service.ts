@@ -11,6 +11,7 @@ export class ChatsService {
       where: { userId },
       orderBy: { lastMessageAt: { sort: 'desc', nulls: 'last' } },
       take: 200,
+      include: { contact: true },
     });
     return chats.map(toChatDto);
   }
@@ -19,12 +20,14 @@ export class ChatsService {
   async markRead(userId: string, chatId: string) {
     const chat = await this.prisma.chat.findFirst({
       where: { id: chatId, userId },
+      include: { contact: true },
     });
     if (!chat) throw new NotFoundException('Чат не найден');
     if (chat.unreadCount === 0) return toChatDto(chat);
     const updated = await this.prisma.chat.update({
       where: { id: chat.id },
       data: { unreadCount: 0 },
+      include: { contact: true },
     });
     return toChatDto(updated);
   }

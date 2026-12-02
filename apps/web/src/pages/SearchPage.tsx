@@ -54,7 +54,7 @@ export function SearchPage() {
             {results.map((r: SearchResult) => (
               <li key={r.id}>
                 <RouterLink
-                  to={`/chat/${r.chatId}`}
+                  to={r.contactId ? `/contact/${r.contactId}` : `/chat/${r.chatId}`}
                   className="block rounded-xl border border-slate-800 bg-slate-900 px-4 py-3 transition hover:border-slate-600"
                 >
                   <div className="mb-1 flex items-center gap-2 text-xs text-slate-400">

@@ -60,6 +60,19 @@ export interface ChatDto {
   type: ChatType;
   lastMessageAt: string | null;
   unreadCount: number;
+  /** Если чат объединён с другими в один «контакт» — id и название этой группы */
+  contactId: string | null;
+  contactTitle: string | null;
+}
+
+/**
+ * Объединённый чат: несколько чатов (каналов) разных провайдеров,
+ * показываемых как одна переписка. Отвечать можно по любому из каналов.
+ */
+export interface ContactDto {
+  id: string;
+  title: string;
+  chats: ChatDto[];
 }
 
 /**
