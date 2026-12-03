@@ -1,11 +1,15 @@
+import { CleanGlass } from '../components/CleanGlass';
 import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { DiscordSettings } from '../components/DiscordSettings';
 import { PasswordSection } from '../components/PasswordSection';
+import { ThemeSection } from '../components/ThemeSection';
 import {
   useAccounts,
   useConnectEmail,
   useDisconnectAccount,
 } from '../hooks/useAccounts';
+import { useAuth } from '../lib/auth';
 import { PROVIDER_LABELS } from '../lib/format';
 
 interface PresetOption {
@@ -53,7 +57,15 @@ const STATUS_LABELS: Record<string, string> = {
   ERROR: 'Ошибка',
 };
 
+const INPUT_CLASS = 'field w-full rounded-xl px-3 py-2.5 text-sm';
+const OK_CLASS =
+  'rounded-xl border material-success px-3 py-2 text-sm ';
+const ERROR_CLASS =
+  'rounded-xl border border-danger-fg/20 bg-danger-bg px-3 py-2 text-sm text-danger-fg';
+
 export function SettingsPage() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const { data: accounts, isLoading } = useAccounts();
   const connect = useConnectEmail();
   const disconnect = useDisconnectAccount();
@@ -71,6 +83,11 @@ export function SettingsPage() {
   const [okMessage, setOkMessage] = useState<string | null>(null);
 
   const activePreset = PRESETS.find((p) => p.id === preset);
+
+  async function onLogout(): Promise<void> {
+    await logout();
+    navigate('/login', { replace: true });
+  }
 
   async function onConnect(e: FormEvent): Promise<void> {
     e.preventDefault();
@@ -117,64 +134,66 @@ export function SettingsPage() {
   })();
 
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-2xl px-6 py-8">
-        <h1 className="mb-6 text-xl font-semibold">Настройки</h1>
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto w-full max-w-2xl px-4 pb-10 pt-24 sm:px-6">
+        <h1 className="mb-6 text-2xl font-semibold text-fg">Настройки</h1>
 
         <PasswordSection />
+        <ThemeSection />
 
-        <section className="mb-8">
-          <h2 className="mb-3 text-sm font-medium text-slate-400">
+        <section className="mb-6">
+          <h2 className="mb-3 text-sm font-semibold text-fg">
             Подключённые аккаунты
           </h2>
           {isLoading ? (
-            <div className="text-sm text-slate-500">Загрузка…</div>
+            <div className="text-sm text-fg-muted">Загрузка…</div>
           ) : !accounts?.length ? (
-            <div className="rounded-xl border border-dashed border-slate-700 px-4 py-6 text-center text-sm text-slate-500">
+            <CleanGlass className="rounded-3xl px-4 py-6 text-center text-sm text-fg-muted">
               Аккаунтов пока нет — подключите первый ниже.
-            </div>
+            </CleanGlass>
           ) : (
             <div className="space-y-2">
               {accounts.map((account) => (
-                <div
+                <CleanGlass
                   key={account.id}
-                  className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900 px-4 py-3"
+                  radius={16}
+                  className="flex items-center justify-between gap-3 rounded-2xl px-4 py-3"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] uppercase text-slate-400">
+                      <span className="pill">
                         {PROVIDER_LABELS[account.provider] ?? account.provider}
                       </span>
-                      <span className="text-sm text-slate-100">
+                      <span className="truncate text-sm font-medium text-fg">
                         {account.label}
                       </span>
                     </div>
-                    <div className="mt-0.5 text-xs text-slate-500">
+                    <div className="mt-0.5 text-xs text-fg-muted">
                       {STATUS_LABELS[account.status] ?? account.status}
                     </div>
                   </div>
                   <button
                     onClick={() => disconnect.mutate(account.id)}
                     disabled={disconnect.isPending}
-                    className="rounded-lg border border-red-900 px-3 py-1.5 text-xs text-red-400 transition hover:bg-red-950/50"
+                    className="btn-danger shrink-0 rounded-full px-3 py-1.5 text-xs font-medium"
                   >
                     Отключить
                   </button>
-                </div>
+                </CleanGlass>
               ))}
             </div>
           )}
         </section>
 
-        <div className="mb-8">
+        <div className="mb-6">
           <DiscordSettings />
         </div>
 
-        <section className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-          <h2 className="mb-1 text-sm font-medium text-slate-300">
+        <CleanGlass as="section" className="rounded-3xl p-5">
+          <h2 className="mb-1 text-sm font-semibold text-fg">
             Подключить почту
           </h2>
-          <p className="mb-4 text-xs text-slate-500">
+          <p className="mb-4 text-xs text-fg-muted">
             Пароль шифруется (AES-256-GCM) и никогда не отображается обратно.
           </p>
 
@@ -182,7 +201,7 @@ export function SettingsPage() {
             <div>
               <label
                 htmlFor="preset"
-                className="mb-1 block text-sm text-slate-300"
+                className="mb-1 block text-sm text-fg"
               >
                 Провайдер
               </label>
@@ -190,7 +209,7 @@ export function SettingsPage() {
                 id="preset"
                 value={preset}
                 onChange={(e) => setPreset(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 outline-none focus:border-sky-500"
+                className={INPUT_CLASS}
               >
                 {PRESETS.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -199,14 +218,14 @@ export function SettingsPage() {
                 ))}
               </select>
               {activePreset?.hint && (
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-fg-muted">
                   {activePreset.hint}{' '}
                   {activePreset.helpUrl && (
                     <a
                       href={activePreset.helpUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-sky-400 hover:underline"
+                      className="font-medium text-accent hover:underline"
                     >
                       {activePreset.helpLabel ?? 'Подробная инструкция'}
                     </a>
@@ -216,7 +235,7 @@ export function SettingsPage() {
             </div>
 
             <div>
-              <label htmlFor="email" className="mb-1 block text-sm text-slate-300">
+              <label htmlFor="email" className="mb-1 block text-sm text-fg">
                 Email
               </label>
               <input
@@ -225,7 +244,7 @@ export function SettingsPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 outline-none focus:border-sky-500"
+                className={INPUT_CLASS}
                 placeholder="you@example.com"
               />
             </div>
@@ -233,7 +252,7 @@ export function SettingsPage() {
             <div>
               <label
                 htmlFor="password"
-                className="mb-1 block text-sm text-slate-300"
+                className="mb-1 block text-sm text-fg"
               >
                 Пароль / пароль приложения
               </label>
@@ -243,7 +262,7 @@ export function SettingsPage() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 outline-none focus:border-sky-500"
+                className={INPUT_CLASS}
                 placeholder="••••••••"
               />
             </div>
@@ -252,28 +271,36 @@ export function SettingsPage() {
               <CustomServers value={custom} onChange={setCustom} />
             )}
 
-            {connectError && (
-              <div className="rounded-lg border border-red-800 bg-red-950/50 px-3 py-2 text-sm text-red-300">
-                {connectError}
-              </div>
-            )}
-            {okMessage && (
-              <div className="rounded-lg border border-emerald-800 bg-emerald-950/50 px-3 py-2 text-sm text-emerald-300">
-                {okMessage}
-              </div>
-            )}
+            {connectError && <div className={ERROR_CLASS}>{connectError}</div>}
+            {okMessage && <div className={OK_CLASS}>{okMessage}</div>}
 
             <button
               type="submit"
               disabled={connect.isPending}
-              className="w-full rounded-lg bg-sky-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-sky-500 disabled:opacity-50"
+              className="btn-primary w-full rounded-xl px-3 py-2.5 text-sm font-medium"
             >
               {connect.isPending
                 ? 'Проверяем и подключаем…'
                 : 'Проверить и подключить'}
             </button>
           </form>
-        </section>
+        </CleanGlass>
+
+        {/* Аккаунт и выход — перенесено сюда из бывшего сайдбара */}
+        <CleanGlass className="mt-6 flex items-center justify-between gap-3 rounded-3xl px-5 py-4">
+          <div className="min-w-0">
+            <div className="text-sm font-medium text-fg">
+              {user?.displayName || 'Аккаунт'}
+            </div>
+            <div className="truncate text-xs text-fg-muted">{user?.email}</div>
+          </div>
+          <button
+            onClick={() => void onLogout()}
+            className="btn-danger shrink-0 rounded-full px-4 py-2 text-sm font-medium"
+          >
+            Выйти
+          </button>
+        </CleanGlass>
       </div>
     </div>
   );
@@ -295,12 +322,11 @@ function CustomServers({
   value: CustomServersValue;
   onChange: (next: CustomServersValue) => void;
 }) {
-  const field =
-    'w-full rounded-lg border border-slate-700 bg-slate-800 px-2 py-1.5 text-sm text-slate-100';
+  const field = 'field w-full rounded-xl px-3 py-2 text-sm';
   return (
-    <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-800 p-3">
+    <div className="grid grid-cols-2 gap-3 rounded-2xl border border-divider bg-ghost p-3">
       <div>
-        <label className="mb-1 block text-xs text-slate-400">IMAP-хост</label>
+        <label className="mb-1 block text-xs text-fg-muted">IMAP-хост</label>
         <input
           className={field}
           value={value.imapHost}
@@ -309,7 +335,7 @@ function CustomServers({
         />
       </div>
       <div>
-        <label className="mb-1 block text-xs text-slate-400">IMAP-порт</label>
+        <label className="mb-1 block text-xs text-fg-muted">IMAP-порт</label>
         <input
           type="number"
           className={field}
@@ -319,7 +345,7 @@ function CustomServers({
         />
       </div>
       <div>
-        <label className="mb-1 block text-xs text-slate-400">SMTP-хост</label>
+        <label className="mb-1 block text-xs text-fg-muted">SMTP-хост</label>
         <input
           className={field}
           value={value.smtpHost}
@@ -328,7 +354,7 @@ function CustomServers({
         />
       </div>
       <div>
-        <label className="mb-1 block text-xs text-slate-400">SMTP-порт</label>
+        <label className="mb-1 block text-xs text-fg-muted">SMTP-порт</label>
         <input
           type="number"
           className={field}

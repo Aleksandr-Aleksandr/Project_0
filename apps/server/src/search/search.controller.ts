@@ -1,54 +1,56 @@
-import {
-  Controller,
-  Get,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Throttle } from '@nestjs/throttler';
+import { Transform } from 'class-transformer';
+import { IsOptional, IsString, Length } from 'class-validator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { PrismaService } from '../prisma/prisma.service';
-import { toMessageDto, type MessageWithAttachments } from '../sync/mappers';
+import { LocalModelsService } from './local-models.service';
+import { SearchService } from './search.service';
 
-interface AuthenticatedUser {
-  id: string;
+class AskDto {
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+  @IsString()
+  @Length(2, 500)
+  question!: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(1, 100)
+  chatId?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(1, 100)
+  contactId?: string;
 }
 
-/** Полнотекстовый поиск по сообщениям пользователя (нечувствителен к регистру). */
 @Controller('search')
 @UseGuards(AuthGuard('jwt'))
 export class SearchController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly service: SearchService,
+    private readonly models: LocalModelsService,
+  ) {}
 
   @Get()
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
-  async search(
-    @CurrentUser() user: AuthenticatedUser,
-    @Query('q') query?: string,
-  ) {
-    const q = query?.trim() ?? '';
-    if (q.length < 2) return [];
+  search(@CurrentUser() user: { id: string }, @Query('q') query?: string) {
+    return this.service.search(user.id, typeof query === 'string' ? query.trim() : '');
+  }
 
-    const messages = await this.prisma.message.findMany({
-      where: {
-        userId: user.id,
-        text: { contains: q, mode: 'insensitive' },
-      },
-      include: {
-        chat: {
-          select: { id: true, title: true, provider: true, contactId: true },
-        },
-        attachments: true,
-      },
-      orderBy: { sentAt: 'desc' },
-      take: 50,
-    });
+  @Get('capabilities')
+  capabilities() {
+    return { assistant: this.models.assistantEnabled };
+  }
 
-    return messages.map((m) => ({
-      ...toMessageDto(m as MessageWithAttachments),
-      chatTitle: m.chat.title,
-      chatProvider: m.chat.provider,
-      contactId: m.chat.contactId,
-    }));
+  @Post('ask')
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  ask(@CurrentUser() user: { id: string }, @Body() dto: AskDto) {
+    return this.service.ask(user.id, dto.question, dto);
+  }
+
+  @Get('source/:id')
+  source(@CurrentUser() user: { id: string }, @Param('id') id: string) {
+    return this.service.source(user.id, id);
   }
 }

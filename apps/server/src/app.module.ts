@@ -11,6 +11,7 @@ import { EventsModule } from './events/events.module';
 import { MessagesModule } from './messages/messages.module';
 import { AppController } from './app.controller';
 import { PrismaModule } from './prisma/prisma.module';
+import { SearchModule } from './search/search.module';
 import { SyncModule } from './sync/sync.module';
 
 @Module({
@@ -28,6 +29,7 @@ import { SyncModule } from './sync/sync.module';
     ChatsModule,
     ContactsModule,
     MessagesModule,
+    SearchModule,
   ],
   controllers: [AppController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

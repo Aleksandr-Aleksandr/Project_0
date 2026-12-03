@@ -134,9 +134,19 @@ model Message {
   updatedAt        DateTime  @updatedAt
 
   attachments Attachment[]
+  embedding   MessageEmbedding?
 
   @@unique([chatId, externalId])
   @@index([chatId, sentAt])
+  @@index([userId])
+}
+
+model MessageEmbedding {
+  messageId       String   @id
+  message         Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  version         String
+  messageRevision DateTime
+  vectors         Float[]  @db.Real
 }
 
 model Attachment {

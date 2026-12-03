@@ -1,6 +1,12 @@
+import { CleanGlass } from '../components/CleanGlass';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Wordmark } from '../components/TopBar';
 import { useAuth } from '../lib/auth';
+
+const INPUT_CLASS = 'field w-full rounded-xl px-3 py-2.5 text-sm';
+const ERROR_CLASS =
+  'rounded-xl border border-danger-fg/20 bg-danger-bg px-3 py-2 text-sm text-danger-fg';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -30,19 +36,16 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-xl">
-        <h1 className="mb-1 text-2xl font-bold text-slate-100">ChatAgg</h1>
-        <p className="mb-6 text-sm text-slate-400">
-          Вход в агрегатор чатов
-        </p>
+    <div className="relative flex min-h-dvh items-center justify-center px-4 py-10">
+      <CleanGlass className="animate-fade-in relative w-full max-w-sm rounded-3xl p-8">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <Wordmark />
+          <p className="mt-2 text-sm text-fg-muted">Вход в агрегатор чатов</p>
+        </div>
 
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
-            <label
-              htmlFor="email"
-              className="mb-1 block text-sm text-slate-300"
-            >
+            <label htmlFor="email" className="mb-1 block text-sm text-fg">
               Email
             </label>
             <input
@@ -51,7 +54,7 @@ export function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-slate-100 outline-none focus:border-sky-500"
+              className={INPUT_CLASS}
               placeholder="you@example.com"
               autoComplete="email"
             />
@@ -60,7 +63,7 @@ export function LoginPage() {
           <div>
             <label
               htmlFor="password"
-              className="mb-1 block text-sm text-slate-300"
+              className="mb-1 block text-sm text-fg"
             >
               Пароль
             </label>
@@ -70,34 +73,30 @@ export function LoginPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-slate-100 outline-none focus:border-sky-500"
+              className={INPUT_CLASS}
               placeholder="••••••••"
               autoComplete="current-password"
             />
           </div>
 
-          {error && (
-            <div className="rounded-lg border border-red-800 bg-red-950/50 px-3 py-2 text-sm text-red-300">
-              {error}
-            </div>
-          )}
+          {error && <div className={ERROR_CLASS}>{error}</div>}
 
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-lg bg-sky-600 px-3 py-2 font-medium text-white transition hover:bg-sky-500 disabled:opacity-50"
+            className="btn-primary w-full rounded-xl px-3 py-2.5 font-medium"
           >
             {busy ? 'Вход…' : 'Войти'}
           </button>
         </form>
 
-        <p className="mt-4 text-center text-sm text-slate-400">
+        <p className="mt-4 text-center text-sm text-fg-muted">
           Нет аккаунта?{' '}
-          <Link to="/register" className="text-sky-400 hover:underline">
+          <Link to="/register" className="font-medium text-accent hover:underline">
             Зарегистрироваться
           </Link>
         </p>
-      </div>
+      </CleanGlass>
     </div>
   );
 }

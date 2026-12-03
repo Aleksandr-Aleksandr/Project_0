@@ -1,3 +1,4 @@
+import { CleanGlass } from './CleanGlass';
 import type { MessageDto } from '@chatagg/shared';
 import { formatMessageTime, PROVIDER_LABELS } from '../lib/format';
 
@@ -11,7 +12,7 @@ export function MessageThread({
 }) {
   if (!messages?.length) {
     return (
-      <div className="flex flex-1 items-center justify-center text-sm text-slate-500">
+      <div className="flex flex-1 items-center justify-center py-10 text-sm text-fg-muted">
         В этом чате пока нет сообщений
       </div>
     );
@@ -38,28 +39,15 @@ function MessageBubble({
 }) {
   const isIncoming = message.direction === 'INCOMING';
   return (
-    <div
-      className={`flex ${isIncoming ? 'justify-start' : 'justify-end'}`}
-    >
-      <div
-        className={`max-w-[75%] rounded-2xl px-4 py-2.5 ${
-          isIncoming
-            ? 'bg-slate-800 text-slate-100'
-            : 'bg-sky-600 text-white'
-        }`}
+    <div className={`flex ${isIncoming ? 'justify-start' : 'justify-end'}`}>
+      <CleanGlass
+        radius={22}
+        className="max-w-[78%] px-4 py-2.5 text-fg sm:max-w-[75%]"
       >
-        <div
-          className={`mb-1 flex items-baseline gap-2 text-xs ${
-            isIncoming ? 'text-slate-400' : 'text-sky-200'
-          }`}
-        >
+        <div className="mb-1 flex items-baseline gap-2 text-xs text-fg-muted">
           {provider && (
             <span
-              className={`shrink-0 rounded px-1 py-0.5 text-[10px] font-medium uppercase ${
-                isIncoming
-                  ? 'bg-slate-700 text-slate-300'
-                  : 'bg-sky-700 text-sky-100'
-              }`}
+              className="pill shrink-0"
               title={PROVIDER_LABELS[provider] ?? provider}
             >
               {PROVIDER_LABELS[provider] ?? provider}
@@ -84,7 +72,7 @@ function MessageBubble({
                   href={`/api/attachments/${a.id}`}
                   download={a.fileName}
                   title={`Скачать (${(a.size / 1024).toFixed(0)} КБ)`}
-                  className="rounded-md border border-sky-800 bg-sky-950/40 px-2 py-1 text-xs text-sky-300 transition hover:border-sky-600 hover:bg-sky-900/50"
+                  className="btn-ghost rounded-xl px-2.5 py-1 text-xs transition"
                 >
                   📎 {a.fileName}
                 </a>
@@ -92,7 +80,7 @@ function MessageBubble({
                 <span
                   key={a.id}
                   title={`${a.mimeType} • ${(a.size / 1024).toFixed(0)} КБ — файл недоступен (получен до включения скачивания)`}
-                  className="cursor-not-allowed rounded-md border border-slate-600/60 bg-slate-900/40 px-2 py-1 text-xs text-slate-400 opacity-60"
+                  className="cursor-not-allowed rounded-xl border border-divider bg-ghost px-2.5 py-1 text-xs text-fg-muted opacity-70"
                 >
                   📎 {a.fileName}
                 </span>
@@ -100,7 +88,7 @@ function MessageBubble({
             )}
           </div>
         )}
-      </div>
+      </CleanGlass>
     </div>
   );
 }

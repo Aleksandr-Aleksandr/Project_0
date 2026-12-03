@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { AuthProvider } from './lib/auth';
 import { initSocket } from './lib/socket';
+import { initTheme } from './lib/theme';
 import './index.css';
 
 const queryClient = new QueryClient({
@@ -13,6 +14,8 @@ const queryClient = new QueryClient({
   },
 });
 
+// Тема (системная по умолчанию) — до первого рендера
+initTheme();
 initSocket(queryClient);
 
 createRoot(document.getElementById('root')!).render(

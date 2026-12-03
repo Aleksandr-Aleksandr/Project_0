@@ -32,7 +32,7 @@ brew services start postgresql@17
 /opt/homebrew/opt/postgresql@17/bin/createdb chatagg -O chatagg
 
 # 3. Окружение
-cp apps/server/.env.example apps/server/.env   # и отредактируйте секреты
+cp .env.example apps/server/.env   # и отредактируйте секреты
 
 # 4. Миграции
 pnpm db:migrate
@@ -41,6 +41,37 @@ pnpm db:migrate
 pnpm dev:server   # API на http://localhost:3001
 pnpm dev:web      # UI на http://localhost:5173
 ```
+
+## Локальный поиск и ассистент
+
+Для поиска по смыслу и ответов по сообщениям запустите Ollama с отключёнными
+облачными функциями. На Mac Ollama удобнее запустить нативно.
+
+```bash
+# В одном терминале
+OLLAMA_NO_CLOUD=1 ollama serve
+
+# В другом терминале, один раз для скачивания весов
+ollama pull qwen3-embedding:0.6b
+ollama pull qwen3:4b-instruct
+```
+
+Примените миграции командой `pnpm --filter @chatagg/server db:deploy`.
+В `apps/server/.env` выставьте `LOCAL_SEMANTIC_SEARCH=true` и перезапустите API.
+Индексация истории начнётся в фоне. Совпадения по тексту идут первыми. По мере
+индексации в выдаче появляются совпадения по смыслу. При недоступной модели
+поиск продолжает работать по тексту.
+
+Для кнопки «Спросить по переписке» добавьте `LOCAL_ASSISTANT=true` и
+перезапустите API. Ассистент использует только тексты сообщений доступных
+переписок и показывает ссылки на оригиналы. Если включаете только поиск,
+достаточно скачать модель эмбеддингов.
+
+При переносе на Linux укажите внутренний адрес Ollama в `OLLAMA_URL` и
+оставьте доступ к нему только у API ChatAgg. Загруженные модели работают
+без внешних ИИ-сервисов. Индекс переносится вместе с PostgreSQL. Чтобы
+перестроить его после обновления весов `qwen3-embedding:0.6b`, измените
+`LOCAL_EMBEDDING_REVISION` и перезапустите API.
 
 ## Фазы разработки
 

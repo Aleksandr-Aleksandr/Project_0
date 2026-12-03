@@ -1,6 +1,13 @@
+import { CleanGlass } from './CleanGlass';
 import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api } from '../lib/api';
+
+const INPUT_CLASS = 'field w-full rounded-xl px-3 py-2.5 text-sm';
+const OK_CLASS =
+  'rounded-xl border material-success px-3 py-2 text-sm';
+const ERROR_CLASS =
+  'rounded-xl border border-danger-fg/20 bg-danger-bg px-3 py-2 text-sm text-danger-fg';
 
 /** Смена пароля текущего пользователя. */
 export function PasswordSection() {
@@ -49,11 +56,11 @@ export function PasswordSection() {
     confirm.length > 0 && newPassword !== confirm;
 
   return (
-    <section className="mb-8 rounded-xl border border-slate-800 bg-slate-900 p-5">
-      <h2 className="mb-1 text-sm font-medium text-slate-300">
+    <CleanGlass as="section" className="mb-6 rounded-3xl p-5">
+      <h2 className="mb-1 text-sm font-semibold text-fg">
         Смена пароля
       </h2>
-      <p className="mb-4 text-xs text-slate-500">
+      <p className="mb-4 text-xs text-fg-muted">
         Пароль аккаунта ChatAgg (не путать с паролями приложений почты).
       </p>
 
@@ -65,7 +72,7 @@ export function PasswordSection() {
           onChange={(e) => setCurrentPassword(e.target.value)}
           placeholder="Текущий пароль"
           autoComplete="current-password"
-          className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-sky-500"
+          className={INPUT_CLASS}
         />
         <input
           type="password"
@@ -75,7 +82,7 @@ export function PasswordSection() {
           onChange={(e) => setNewPassword(e.target.value)}
           placeholder="Новый пароль (минимум 8 символов)"
           autoComplete="new-password"
-          className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-sky-500"
+          className={INPUT_CLASS}
         />
         <input
           type="password"
@@ -84,31 +91,21 @@ export function PasswordSection() {
           onChange={(e) => setConfirm(e.target.value)}
           placeholder="Повторите новый пароль"
           autoComplete="new-password"
-          className={`w-full rounded-lg border bg-slate-800 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-sky-500 ${
-            confirmMismatch ? 'border-red-700' : 'border-slate-700'
-          }`}
+          className={`${INPUT_CLASS} ${confirmMismatch ? 'border-danger-fg' : ''}`}
         />
         {confirmMismatch && (
-          <div className="text-xs text-red-400">Пароли не совпадают</div>
+          <div className="text-xs text-danger-fg">Пароли не совпадают</div>
         )}
-        {errorMessage && (
-          <div className="rounded-lg border border-red-800 bg-red-950/50 px-3 py-2 text-sm text-red-300">
-            {errorMessage}
-          </div>
-        )}
-        {okMessage && (
-          <div className="rounded-lg border border-emerald-800 bg-emerald-950/50 px-3 py-2 text-sm text-emerald-300">
-            {okMessage}
-          </div>
-        )}
+        {errorMessage && <div className={ERROR_CLASS}>{errorMessage}</div>}
+        {okMessage && <div className={OK_CLASS}>{okMessage}</div>}
         <button
           type="submit"
           disabled={change.isPending || confirmMismatch}
-          className="w-full rounded-lg bg-sky-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-sky-500 disabled:opacity-50"
+          className="btn-primary w-full rounded-xl px-3 py-2.5 text-sm font-medium"
         >
           {change.isPending ? 'Сохраняем…' : 'Изменить пароль'}
         </button>
       </form>
-    </section>
+    </CleanGlass>
   );
 }
